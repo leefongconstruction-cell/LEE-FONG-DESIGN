@@ -44,14 +44,29 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Detect Gradle version
+        id: gradle_ver
+        run: |
+          VERSION=""
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            VERSION=$(grep -E '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties | tr -d '\r' | sed -E 's/.*gradle-([0-9][^\/]*)-(bin|all)\.zip.*/\1/' | head -n1)
+          fi
+          echo "version=${VERSION:-current}" >> "$GITHUB_OUTPUT"
+          echo "Using Gradle version: ${VERSION:-current}"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradle_ver.outputs.version }}
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          else
+            gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
