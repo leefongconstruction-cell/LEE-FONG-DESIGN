@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">焕室</string>
+    <string name="brand_subtitle">AI 空间清空 · 家具配套工坊</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_studio">工作台</string>
+    <string name="nav_catalog">选家具</string>
+    <string name="nav_bundle">我的配套</string>
+    <string name="nav_projects">方案册</string>
+
+    <!-- Studio actions -->
+    <string name="action_upload_photo">上传我家照片</string>
+    <string name="action_take_photo">拍照上传</string>
+    <string name="action_reupload">更换房间照片</string>
+    <string name="action_retry_clear">重试 AI 清空</string>
+    <string name="action_go_select_furniture">去选配家具</string>
+    <string name="action_view_bundle">查看我的配套</string>
+    <string name="action_generate_staging">AI 生成实景搭配效果</string>
+    <string name="action_regenerate_staging">重新生成预览</string>
+    <string name="action_save_gallery">保存到相册</string>
+    <string name="action_ask_stylist">AI 搭配顾问</string>
+
+    <!-- Labels -->
+    <string name="label_step_upload">1. 上传实景</string>
+    <string name="label_step_clear">2. AI 清空</string>
+    <string name="label_step_stage">3. 配套预览</string>
+    <string name="label_original">原始实景</string>
+    <string name="label_cleared">AI 已清空</string>
+    <string name="label_staged">实景搭配</string>
+    <string name="label_clearing_title">AI 正在清空原有家具</string>
+    <string name="label_clearing_hint">正在保留墙面、地板、门窗与自然光影，通常需要 30–60 秒…</string>
+    <string name="label_staging_title">AI 正在布置你的家具配套</string>
+    <string name="label_staging_hint">正在按真实透视比例摆入所选家具并融合室内光线，请稍候…</string>
+    <string name="label_gate_locked">请先上传房间照片并完成 AI 清空旧家具，才能为该空间生成新家具搭配效果。</string>
+</resources>

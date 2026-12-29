@@ -1,0 +1,6 @@
+{
+  "name": "焕室",
+  "description": "上传家里实景照片，AI一键清空原有家具，自由挑选定制家具配套并生成实景搭配预览。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
