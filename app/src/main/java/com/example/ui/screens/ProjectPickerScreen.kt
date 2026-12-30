@@ -71,6 +71,8 @@ fun ProjectPickerScreen(
     onAddUnitPhotoFromGallery: (ProjectUnitType) -> Unit,
     onSaveUnitPhotoToGallery: (UnitPhotoRecord) -> Unit,
     onUseUnitPhotoInStudio: (ProjectUnitType, UnitPhotoRecord) -> Unit,
+    onTakeUnitPhotoAndDesign: (ProjectUnitType) -> Unit,
+    onAddUnitGalleryAndDesign: (ProjectUnitType) -> Unit,
     onDeleteUnitPhoto: (UnitPhotoRecord) -> Unit,
     onOpenLanguageSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -85,6 +87,8 @@ fun ProjectPickerScreen(
             onAddFromGallery = { onAddUnitPhotoFromGallery(selectedUnit) },
             onSaveToGallery = onSaveUnitPhotoToGallery,
             onUseInStudio = { photo -> onUseUnitPhotoInStudio(selectedUnit, photo) },
+            onTakePhotoAndDesign = { onTakeUnitPhotoAndDesign(selectedUnit) },
+            onAddGalleryAndDesign = { onAddUnitGalleryAndDesign(selectedUnit) },
             onDeletePhoto = onDeleteUnitPhoto,
             onOpenLanguageSettings = onOpenLanguageSettings,
             modifier = modifier

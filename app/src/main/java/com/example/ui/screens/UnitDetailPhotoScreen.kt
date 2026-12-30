@@ -85,6 +85,8 @@ fun UnitDetailPhotoScreen(
     onAddFromGallery: () -> Unit,
     onSaveToGallery: (UnitPhotoRecord) -> Unit,
     onUseInStudio: (UnitPhotoRecord) -> Unit,
+    onTakePhotoAndDesign: () -> Unit,
+    onAddGalleryAndDesign: () -> Unit,
     onDeletePhoto: (UnitPhotoRecord) -> Unit,
     onOpenLanguageSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -93,6 +95,7 @@ fun UnitDetailPhotoScreen(
     val lang = LocalAppLanguage.current
     var previewPhoto by remember { mutableStateOf<UnitPhotoRecord?>(null) }
     var pendingDeletePhoto by remember { mutableStateOf<UnitPhotoRecord?>(null) }
+    var showNoPhotoDesignDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = remember(s.datePattern) {
         runCatching { SimpleDateFormat(s.datePattern, Locale.getDefault()) }
@@ -206,6 +209,42 @@ fun UnitDetailPhotoScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+
+            item(key = "dream_home_cta") {
+                Button(
+                    onClick = {
+                        val latestPhoto = photos.firstOrNull()
+                        if (latestPhoto != null) {
+                            onUseInStudio(latestPhoto)
+                        } else {
+                            showNoPhotoDesignDialog = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("unit_start_dream_home_button"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = s.unitUseInStudioBtn,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -338,6 +377,47 @@ fun UnitDetailPhotoScreen(
             dismissButton = {
                 TextButton(onClick = { pendingDeletePhoto = null }) {
                     Text(text = s.cancelBtn)
+                }
+            }
+        )
+    }
+
+    if (showNoPhotoDesignDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoPhotoDesignDialog = false },
+            title = { Text(text = s.unitStartDesignNoPhotoTitle) },
+            text = { Text(text = s.unitStartDesignNoPhotoBody) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNoPhotoDesignDialog = false
+                        onTakePhotoAndDesign()
+                    },
+                    modifier = Modifier.testTag("unit_design_take_photo_confirm")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoCamera,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = s.unitTakePhotoBtn)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            showNoPhotoDesignDialog = false
+                            onAddGalleryAndDesign()
+                        },
+                        modifier = Modifier.testTag("unit_design_gallery_confirm")
+                    ) {
+                        Text(text = s.unitAddGalleryBtn)
+                    }
+                    TextButton(onClick = { showNoPhotoDesignDialog = false }) {
+                        Text(text = s.cancelBtn)
+                    }
                 }
             }
         )

@@ -232,7 +232,11 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun onRoomPhotoSelected(uri: Uri, projectNamePrefix: String? = null) {
+    fun onRoomPhotoSelected(
+        uri: Uri,
+        projectNamePrefix: String? = null,
+        openTabAfter: AppTab = AppTab.PROJECTS
+    ) {
         viewModelScope.launch {
             _isImportingPhoto.value = true
             try {
@@ -267,7 +271,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 )
                 val insertedId = dao.insertProject(entity)
                 _activeProjectId.value = insertedId
-                _activeTab.value = AppTab.PROJECTS
+                _activeTab.value = openTabAfter
                 _stylistState.value = StylistUiState.Idle
                 // Mandatory prerequisite: immediately trigger AI furniture removal upon upload.
                 runClearFurniture(insertedId)

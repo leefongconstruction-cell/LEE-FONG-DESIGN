@@ -227,7 +227,24 @@ data class AppStrings(
     val layoutNoItemsHint: String,
     val layoutGoPackagesBtn: String,
     val aiDesignUploadBtn: String,
-    val aiDesignTakePhotoBtn: String
+    val aiDesignTakePhotoBtn: String,
+
+    // Dream Home Flow, Furniture Tray & 360 Orbit View
+    val unitStartDesignNoPhotoTitle: String,
+    val unitStartDesignNoPhotoBody: String,
+    val goAiDesignBtn: String,
+    val furnitureTrayTitle: (Int) -> String,
+    val furnitureTrayHint: String,
+    val addMoreFurnitureBtn: String,
+    val orbit360Btn: String,
+    val orbit360Hint: String,
+    val orbitResetBtn: String,
+    val turnLeftCd: String,
+    val turnRightCd: String,
+    val tiltUpCd: String,
+    val tiltDownCd: String,
+    val zoomInCd: String,
+    val zoomOutCd: String
 )
 
 val StringsEnGb = AppStrings(
@@ -422,7 +439,7 @@ val StringsEnGb = AppStrings(
     unitNoPhotosDesc = "Tap \"Take a Photo\" or add from gallery to keep photos linked to this layout.",
     unitPhotoSavedSnack = "Photo saved to this unit type",
     unitPhotoDeletedSnack = "Photo deleted",
-    unitUseInStudioBtn = "Use in AI Studio",
+    unitUseInStudioBtn = "Design Your Dream Home",
     closeCd = "Close",
     deletePhotoTitle = "Delete Photo",
     deletePhotoBody = "Remove this saved photo from the unit layout?",
@@ -452,7 +469,23 @@ val StringsEnGb = AppStrings(
     layoutNoItemsHint = "Add furniture from Packages first to drag and place items in this room.",
     layoutGoPackagesBtn = "Choose Packages",
     aiDesignUploadBtn = "Upload Room Photo",
-    aiDesignTakePhotoBtn = "Take a Photo"
+    aiDesignTakePhotoBtn = "Take a Photo",
+
+    unitStartDesignNoPhotoTitle = "Add a photo for this unit",
+    unitStartDesignNoPhotoBody = "Take a photo or choose one from gallery first — we will save it to this unit and take you straight to pick furniture.",
+    goAiDesignBtn = "Done → AI Design",
+    furnitureTrayTitle = { count -> "Selected Furniture Tray ($count)" },
+    furnitureTrayHint = "Tap any item to locate & drag on the room",
+    addMoreFurnitureBtn = "Add",
+    orbit360Btn = "360° View",
+    orbit360Hint = "Drag or use arrows to turn 360° left/right/up/down",
+    orbitResetBtn = "Reset Angle",
+    turnLeftCd = "Turn left",
+    turnRightCd = "Turn right",
+    tiltUpCd = "Tilt up",
+    tiltDownCd = "Tilt down",
+    zoomInCd = "Zoom in",
+    zoomOutCd = "Zoom out"
 )
 
 val StringsMs = AppStrings(
@@ -647,7 +680,7 @@ val StringsMs = AppStrings(
     unitNoPhotosDesc = "Ketik \"Ambil Gambar\" atau pilih dari galeri untuk menyimpan foto bagi pelan ini.",
     unitPhotoSavedSnack = "Foto disimpan untuk jenis unit ini",
     unitPhotoDeletedSnack = "Foto dipadam",
-    unitUseInStudioBtn = "Guna di Studio AI",
+    unitUseInStudioBtn = "Reka Rumah Impian Anda",
     closeCd = "Tutup",
     deletePhotoTitle = "Padam Foto",
     deletePhotoBody = "Padam foto yang disimpan ini daripada pelan unit?",
@@ -677,5 +710,21 @@ val StringsMs = AppStrings(
     layoutNoItemsHint = "Pilih perabot daripada Pakej dahulu untuk seret dan susun dalam ruang ini.",
     layoutGoPackagesBtn = "Pilih Pakej",
     aiDesignUploadBtn = "Muat Naik Foto Ruang",
-    aiDesignTakePhotoBtn = "Ambil Gambar"
+    aiDesignTakePhotoBtn = "Ambil Gambar",
+
+    unitStartDesignNoPhotoTitle = "Tambah foto untuk unit ini",
+    unitStartDesignNoPhotoBody = "Ambil gambar atau pilih dari galeri dahulu — foto akan disimpan pada unit ini dan terus ke pilihan perabot.",
+    goAiDesignBtn = "Siap → AI Design",
+    furnitureTrayTitle = { count -> "Dulang Perabot Dipilih ($count)" },
+    furnitureTrayHint = "Ketik item untuk cari & seret di ruang",
+    addMoreFurnitureBtn = "Tambah",
+    orbit360Btn = "Paparan 360°",
+    orbit360Hint = "Seret atau guna anak panah untuk pusing 360°",
+    orbitResetBtn = "Set Sudut",
+    turnLeftCd = "Pusing kiri",
+    turnRightCd = "Pusing kanan",
+    tiltUpCd = "Dongak atas",
+    tiltDownCd = "Tunduk bawah",
+    zoomInCd = "Besarkan",
+    zoomOutCd = "Kecilkan"
 )

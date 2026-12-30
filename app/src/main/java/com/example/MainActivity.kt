@@ -144,7 +144,9 @@ fun HuanShiApp(
     var selectedUnitPhotos by remember { mutableStateOf<List<UnitPhotoRecord>>(emptyList()) }
     var pendingUnitPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingUnitCameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingUnitDesignAfterSave by rememberSaveable { mutableStateOf(false) }
     var pendingAiCameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var startAiDesignInAdjustMode by rememberSaveable { mutableStateOf(false) }
 
     val refreshUnitSummaries: () -> Unit = {
         scope.launch {
@@ -255,18 +257,32 @@ fun HuanShiApp(
     ) { success ->
         val unitId = pendingUnitPhotoId
         val capturedUri = pendingUnitCameraUri?.let { Uri.parse(it) }
+        val goDesignAfter = pendingUnitDesignAfterSave
         pendingUnitPhotoId = null
         pendingUnitCameraUri = null
+        pendingUnitDesignAfterSave = false
         if (success && unitId != null && capturedUri != null) {
             scope.launch {
                 runCatching {
                     UnitPhotoStorage.saveUnitPhoto(context, unitId, capturedUri)
-                }.onSuccess {
+                }.onSuccess { saved ->
                     if (activeUnitId == unitId) {
                         selectedUnitPhotos = UnitPhotoStorage.listPhotos(context, unitId)
                     }
                     unitPhotoSummaries = UnitPhotoStorage.loadAllSummaries(context)
-                    snackbarHostState.showSnackbar(s.unitPhotoSavedSnack)
+                    if (goDesignAfter) {
+                        val unitName = ProjectCatalog.findUnitById(unitId)?.displayName ?: unitId
+                        showProjectPicker = false
+                        activePropertyProjectId = null
+                        activeUnitId = null
+                        viewModel.onRoomPhotoSelected(
+                            uri = Uri.fromFile(File(saved.path)),
+                            projectNamePrefix = "ONYX · $unitName",
+                            openTabAfter = AppTab.CATALOG
+                        )
+                    } else {
+                        snackbarHostState.showSnackbar(s.unitPhotoSavedSnack)
+                    }
                 }.onFailure {
                     snackbarHostState.showSnackbar(s.snackImportFailed)
                 }
@@ -279,17 +295,31 @@ fun HuanShiApp(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         val unitId = pendingUnitPhotoId
+        val goDesignAfter = pendingUnitDesignAfterSave
         pendingUnitPhotoId = null
+        pendingUnitDesignAfterSave = false
         if (uri != null && unitId != null) {
             scope.launch {
                 runCatching {
                     UnitPhotoStorage.saveUnitPhoto(context, unitId, uri)
-                }.onSuccess {
+                }.onSuccess { saved ->
                     if (activeUnitId == unitId) {
                         selectedUnitPhotos = UnitPhotoStorage.listPhotos(context, unitId)
                     }
                     unitPhotoSummaries = UnitPhotoStorage.loadAllSummaries(context)
-                    snackbarHostState.showSnackbar(s.unitPhotoSavedSnack)
+                    if (goDesignAfter) {
+                        val unitName = ProjectCatalog.findUnitById(unitId)?.displayName ?: unitId
+                        showProjectPicker = false
+                        activePropertyProjectId = null
+                        activeUnitId = null
+                        viewModel.onRoomPhotoSelected(
+                            uri = Uri.fromFile(File(saved.path)),
+                            projectNamePrefix = "ONYX · $unitName",
+                            openTabAfter = AppTab.CATALOG
+                        )
+                    } else {
+                        snackbarHostState.showSnackbar(s.unitPhotoSavedSnack)
+                    }
                 }.onFailure {
                     snackbarHostState.showSnackbar(s.snackImportFailed)
                 }
@@ -403,10 +433,12 @@ fun HuanShiApp(
                                     val captureUri = ImageStorage.createCameraCaptureUri(context)
                                     pendingUnitPhotoId = unit.id
                                     pendingUnitCameraUri = captureUri.toString()
+                                    pendingUnitDesignAfterSave = false
                                     unitCameraLauncher.launch(captureUri)
                                 },
                                 onAddUnitPhotoFromGallery = { unit ->
                                     pendingUnitPhotoId = unit.id
+                                    pendingUnitDesignAfterSave = false
                                     unitGalleryLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
@@ -420,7 +452,22 @@ fun HuanShiApp(
                                     activeUnitId = null
                                     viewModel.onRoomPhotoSelected(
                                         Uri.fromFile(File(photo.path)),
-                                        projectNamePrefix = "ONYX · ${unit.displayName}"
+                                        projectNamePrefix = "ONYX · ${unit.displayName}",
+                                        openTabAfter = AppTab.CATALOG
+                                    )
+                                },
+                                onTakeUnitPhotoAndDesign = { unit ->
+                                    val captureUri = ImageStorage.createCameraCaptureUri(context)
+                                    pendingUnitPhotoId = unit.id
+                                    pendingUnitCameraUri = captureUri.toString()
+                                    pendingUnitDesignAfterSave = true
+                                    unitCameraLauncher.launch(captureUri)
+                                },
+                                onAddUnitGalleryAndDesign = { unit ->
+                                    pendingUnitPhotoId = unit.id
+                                    pendingUnitDesignAfterSave = true
+                                    unitGalleryLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 },
                                 onDeleteUnitPhoto = { photo ->
@@ -458,6 +505,10 @@ fun HuanShiApp(
                             onAddItem = { item, finish, qty -> viewModel.addOrUpdateItem(item, finish, qty) },
                             onApplyTierPackage = { viewModel.applyTierPackage(it) },
                             onOpenBundle = { viewModel.selectTab(AppTab.BUNDLE) },
+                            onOpenAiDesign = {
+                                startAiDesignInAdjustMode = true
+                                viewModel.selectTab(AppTab.PROJECTS)
+                            },
                             onOpenLanguageSettings = { showLanguageSheet = true }
                         )
 
@@ -493,7 +544,9 @@ fun HuanShiApp(
                             },
                             onResetPlacements = { viewModel.resetAllPlacements() },
                             onGenerateStaging = { viewModel.generateStagedRoom() },
-                            onOpenLanguageSettings = { showLanguageSheet = true }
+                            onOpenLanguageSettings = { showLanguageSheet = true },
+                            startInAdjustMode = startAiDesignInAdjustMode,
+                            onConsumeStartInAdjustMode = { startAiDesignInAdjustMode = false }
                         )
                     }
                 }

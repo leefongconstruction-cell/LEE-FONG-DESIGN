@@ -80,6 +80,7 @@ fun CatalogScreen(
     onAddItem: (FurnitureItem, FinishOption, Int) -> Unit,
     onApplyTierPackage: (PackageTier) -> Unit,
     onOpenBundle: () -> Unit,
+    onOpenAiDesign: () -> Unit,
     onOpenLanguageSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -381,20 +382,43 @@ fun CatalogScreen(
                             }
                         }
                         Spacer(Modifier.width(8.dp))
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable(onClick = onOpenBundle)
-                                .testTag("sticky_open_bundle_button"),
-                            color = MaterialTheme.colorScheme.secondary,
-                            shape = RoundedCornerShape(999.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = s.viewPackageBtn,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondary,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
-                            )
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onOpenBundle)
+                                    .testTag("sticky_open_bundle_button"),
+                                color = Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = s.viewPackageBtn,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    maxLines = 1
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onOpenAiDesign)
+                                    .testTag("sticky_open_ai_design_button"),
+                                color = MaterialTheme.colorScheme.secondary,
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = s.goAiDesignBtn,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

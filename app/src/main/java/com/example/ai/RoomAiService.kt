@@ -168,41 +168,50 @@ class RoomAiService {
         val s = stringsFor(language)
         require(bundle.isNotEmpty()) { s.snackNeedItemsForStaging }
         val model = buildImageModel(chooseClosestAspectRatio(clearedRoomBitmap))
-        val hasCustomPlacements = bundle.any { it.placement != null }
-        val itemsDescription = bundle.mapIndexed { idx, entry ->
-            val baseDesc = "- Quantity ${entry.quantity}x: ${entry.item.promptDescription}, finished in ${entry.finish.promptDescriptor}, style ${CatalogLocalizer.styleLabel(entry.item.style, AppLanguage.EN_GB)}, approx size ${CatalogLocalizer.itemDimensions(entry.item, AppLanguage.EN_GB)}"
-            val p = entry.placement
-            if (p != null) {
-                val hZone = when {
-                    p.x < 0.28f -> "far left"
-                    p.x < 0.42f -> "left-of-centre"
-                    p.x <= 0.58f -> "centre"
-                    p.x <= 0.72f -> "right-of-centre"
-                    else -> "far right"
-                }
-                val vZone = when {
-                    p.y < 0.40f -> "back wall / background"
-                    p.y <= 0.66f -> "mid-room / middle ground"
-                    else -> "foreground / nearer the camera"
-                }
-                val scaleDesc = when {
-                    p.scale < 0.85f -> "slightly compact scale (~${(p.scale * 100).toInt()}%)"
-                    p.scale > 1.15f -> "slightly larger / prominent scale (~${(p.scale * 100).toInt()}%)"
-                    else -> "standard natural scale"
-                }
-                val px = (p.x * 100).toInt()
-                val py = (p.y * 100).toInt()
-                "$baseDesc\n  → EXACT CUSTOMER POSITION #${idx + 1}: place at $hZone, $vZone (image coordinate x=${px}%, y=${py}%), ${p.facing.promptDescriptor}, $scaleDesc."
-            } else {
-                baseDesc
-            }
-        }.joinToString(separator = "\n")
-
-        val placementDirective = if (hasCustomPlacements) {
-            "CRITICAL PLACEMENT RULE: Strictly respect the customer's exact dragged positions above (horizontal x% from left=0% to right=100%, vertical y% from top=0% to bottom=100%), facing orientations, and relative scales. Keep items grounded naturally on the floor without overlapping awkwardly."
-        } else {
-            "Arrange the furniture naturally with comfortable walkways, balanced spacing, and clear sightlines."
+        val positioned = bundle.mapIndexed { idx, entry ->
+            val effective = entry.placement ?: com.example.data.FurniturePlacement.defaultFor(entry.item.category, idx)
+            Triple(idx, entry, effective)
         }
+        val itemsDescription = positioned.joinToString(separator = "\n") { (idx, entry, p) ->
+            val baseDesc = "- Quantity ${entry.quantity}x: ${entry.item.promptDescription}, finished in ${entry.finish.promptDescriptor}, style ${CatalogLocalizer.styleLabel(entry.item.style, AppLanguage.EN_GB)}, approx size ${CatalogLocalizer.itemDimensions(entry.item, AppLanguage.EN_GB)}"
+            val hZone = when {
+                p.x < 0.33f -> "LEFT column"
+                p.x <= 0.67f -> "CENTRE column"
+                else -> "RIGHT column"
+            }
+            val vZone = when {
+                p.y < 0.38f -> "TOP/BACK row (against back wall)"
+                p.y <= 0.68f -> "MIDDLE row (mid-room)"
+                else -> "BOTTOM/FRONT row (foreground nearer camera)"
+            }
+            val scaleDesc = when {
+                p.scale < 0.85f -> "compact scale (~${(p.scale * 100).toInt()}%)"
+                p.scale > 1.15f -> "larger prominent scale (~${(p.scale * 100).toInt()}%)"
+                else -> "standard natural scale"
+            }
+            val px = (p.x * 100).toInt()
+            val py = (p.y * 100).toInt()
+            "$baseDesc\n  → EXACT LOCKED POSITION #${idx + 1}: 3x3 cell [$vZone, $hZone], coordinate (x=${px}%, y=${py}%), ${p.facing.promptDescriptor}, $scaleDesc."
+        }
+
+        val leftToRightOrder = positioned
+            .sortedBy { it.third.x }
+            .joinToString(" → ") { (_, entry, p) ->
+                "${CatalogLocalizer.itemName(entry.item, AppLanguage.EN_GB)} (x=${(p.x * 100).toInt()}%)"
+            }
+        val backToFrontOrder = positioned
+            .sortedBy { it.third.y }
+            .joinToString(" → ") { (_, entry, p) ->
+                "${CatalogLocalizer.itemName(entry.item, AppLanguage.EN_GB)} (y=${(p.y * 100).toInt()}%)"
+            }
+
+        val placementDirective = """
+            STRICT CUSTOMER POSITIONING RULES (MANDATORY):
+            - DO NOT move any furniture item to a different wall, side, or quadrant than specified above.
+            - Horizontal left-to-right order MUST match: $leftToRightOrder.
+            - Depth back-to-front order MUST match: $backToFrontOrder.
+            - Respect every item's exact facing orientation and relative scale. Keep all items realistically grounded on the floor with clean walkways.
+        """.trimIndent()
 
         val notesLine = if (placementNotes.isNotBlank()) {
             "Customer placement & styling preferences: $placementNotes"

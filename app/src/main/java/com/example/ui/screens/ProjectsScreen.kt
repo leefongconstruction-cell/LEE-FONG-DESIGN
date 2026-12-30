@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Weekend
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.AlertDialog
@@ -79,6 +80,7 @@ import com.example.ui.components.BeforeAfterSlider
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.FurniturePlacementCanvas
 import com.example.ui.components.LanguageChipButton
+import com.example.ui.components.Room360OrbitViewer
 import com.example.ui.components.StatusBadge
 import com.example.viewmodel.MainUiState
 import java.io.File
@@ -102,6 +104,8 @@ fun ProjectsScreen(
     onResetPlacements: () -> Unit,
     onGenerateStaging: () -> Unit,
     onOpenLanguageSettings: () -> Unit,
+    startInAdjustMode: Boolean = false,
+    onConsumeStartInAdjustMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
@@ -111,7 +115,15 @@ fun ProjectsScreen(
     var pendingDelete by remember { mutableStateOf<RoomProjectEntity?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var compareMode by remember(active?.id, active?.stagedImagePath) { mutableIntStateOf(0) }
-    var isAdjustingLayout by rememberSaveable(active?.id) { mutableStateOf(false) }
+    // 0 = Compare, 1 = Adjust Positions (+ Furniture Tray), 2 = 360° View
+    var designViewMode by rememberSaveable(active?.id) { mutableIntStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(startInAdjustMode) {
+        if (startInAdjustMode) {
+            designViewMode = 1
+            onConsumeStartInAdjustMode()
+        }
+    }
 
     val locale = remember(lang) {
         when (lang) {
@@ -352,7 +364,7 @@ fun ProjectsScreen(
                     }
                 }
 
-                // View Mode Switcher: Compare ↔ Adjust Furniture Positions
+                // View Mode Switcher: Compare ↔ Adjust Furniture Positions ↔ 360° View
                 val canAdjustLayout = active.isCleared &&
                     active.clearedImagePath != null &&
                     active.statusEnum != RoomStatus.CLEARING &&
@@ -360,42 +372,61 @@ fun ProjectsScreen(
 
                 if (canAdjustLayout) {
                     item(key = "view_mode_switcher") {
-                        Row(
+                        LazyRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = !isAdjustingLayout,
-                                onClick = { isAdjustingLayout = false },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Compare,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(s.compareViewBtn, maxLines = 1) },
-                                modifier = Modifier.testTag("ai_mode_compare_chip")
-                            )
-                            FilterChip(
-                                selected = isAdjustingLayout,
-                                onClick = { isAdjustingLayout = true },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.OpenWith,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(s.adjustLayoutBtn, maxLines = 1) },
-                                modifier = Modifier.testTag("ai_mode_adjust_positions_chip")
-                            )
+                            item {
+                                FilterChip(
+                                    selected = designViewMode == 0,
+                                    onClick = { designViewMode = 0 },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Compare,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = { Text(s.compareViewBtn, maxLines = 1) },
+                                    modifier = Modifier.testTag("ai_mode_compare_chip")
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = designViewMode == 1,
+                                    onClick = { designViewMode = 1 },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.OpenWith,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = { Text(s.adjustLayoutBtn, maxLines = 1) },
+                                    modifier = Modifier.testTag("ai_mode_adjust_positions_chip")
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = designViewMode == 2,
+                                    onClick = { designViewMode = 2 },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.RotateRight,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = { Text(s.orbit360Btn, maxLines = 1) },
+                                    modifier = Modifier.testTag("ai_mode_360_chip")
+                                )
+                            }
                         }
                     }
                 }
 
                 // Compare Sub-modes (only when in Compare mode & staged exists)
-                if (!isAdjustingLayout &&
+                if (designViewMode == 0 &&
                     active.clearedImagePath != null &&
                     active.stagedImagePath != null &&
                     active.statusEnum == RoomStatus.STAGED
@@ -418,13 +449,13 @@ fun ProjectsScreen(
                     }
                 }
 
-                // Main AI Canvas (Before/After Compare OR Interactive Drag-to-Position Canvas)
+                // Main AI Canvas (Compare OR Interactive Placement + Tray OR 360° Orbit Viewer)
                 item(key = "main_canvas") {
                     val canvasModifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(4f / 3f)
 
-                    if (canAdjustLayout && isAdjustingLayout) {
+                    if (canAdjustLayout && designViewMode == 1) {
                         FurniturePlacementCanvas(
                             clearedImagePath = active.clearedImagePath.orEmpty(),
                             stagedImagePath = active.stagedImagePath,
@@ -433,10 +464,15 @@ fun ProjectsScreen(
                             onUpdatePlacement = onUpdatePlacement,
                             onResetPlacements = onResetPlacements,
                             onApplyWithAi = {
-                                isAdjustingLayout = false
+                                designViewMode = 0
                                 onGenerateStaging()
                             },
                             onGoPackages = onGoCatalog
+                        )
+                    } else if (canAdjustLayout && designViewMode == 2) {
+                        Room360OrbitViewer(
+                            imagePath = active.stagedImagePath ?: active.clearedImagePath.orEmpty(),
+                            bundleItems = uiState.bundleItems
                         )
                     } else {
                         when (active.statusEnum) {
@@ -566,9 +602,9 @@ fun ProjectsScreen(
                 item(key = "active_actions") {
                     if (active.isCleared && active.statusEnum != RoomStatus.STAGING) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (!isAdjustingLayout && active.statusEnum == RoomStatus.STAGED && uiState.bundleItems.isNotEmpty()) {
+                            if (designViewMode == 0 && active.statusEnum == RoomStatus.STAGED && uiState.bundleItems.isNotEmpty()) {
                                 Button(
-                                    onClick = { isAdjustingLayout = true },
+                                    onClick = { designViewMode = 1 },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
@@ -583,7 +619,7 @@ fun ProjectsScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(s.adjustLayoutBtn, maxLines = 1)
                                 }
-                            } else if (!isAdjustingLayout) {
+                            } else if (designViewMode == 0) {
                                 Button(
                                     onClick = {
                                         if (uiState.bundleItems.isEmpty()) onGoCatalog() else onGoBundle()
