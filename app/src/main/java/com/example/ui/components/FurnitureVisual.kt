@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.FurnitureCategory
 import com.example.data.FurnitureItem
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.LocalAppLanguage
 
 fun FurnitureCategory.icon(): ImageVector = when (this) {
     FurnitureCategory.SOFA -> Icons.Outlined.Weekend
@@ -56,6 +58,9 @@ fun FurnitureThumbnail(
     modifier: Modifier = Modifier,
     selectedSwatchHex: Long? = null
 ) {
+    val lang = LocalAppLanguage.current
+    val localizedName = CatalogLocalizer.itemName(item, lang)
+    val localizedCategory = CatalogLocalizer.categoryLabel(item.category, lang)
     val swatchColor = Color(selectedSwatchHex ?: item.finishes.first().colorHex)
     val previewPainter = if (LocalInspectionMode.current && item.imageRes != null) {
         painterResource(item.imageRes)
@@ -67,7 +72,7 @@ fun FurnitureThumbnail(
         if (item.imageRes != null) {
             AsyncImage(
                 model = item.imageRes,
-                contentDescription = item.name,
+                contentDescription = localizedName,
                 placeholder = previewPainter,
                 error = previewPainter,
                 modifier = Modifier.fillMaxSize(),
@@ -101,7 +106,7 @@ fun FurnitureThumbnail(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = item.category.icon(),
-                                contentDescription = item.category.label,
+                                contentDescription = localizedCategory,
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                                 modifier = Modifier.size(28.dp)
                             )
@@ -109,7 +114,7 @@ fun FurnitureThumbnail(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = item.category.label,
+                        text = localizedCategory,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "焕室"
+rootProject.name = "LEEFONG DESIGN"
 
 include(":app")

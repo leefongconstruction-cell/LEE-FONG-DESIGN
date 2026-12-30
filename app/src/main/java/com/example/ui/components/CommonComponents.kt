@@ -44,6 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.RoomStatus
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalStrings
 import com.example.ui.theme.SuccessContainerLight
 import com.example.ui.theme.SuccessJade
 import java.io.File
@@ -63,6 +66,7 @@ fun WorkflowStepperBar(
     isClearingNow: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -77,21 +81,21 @@ fun WorkflowStepperBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             StepPill(
-                label = "1. 上传实景",
+                label = s.stepUpload,
                 done = hasPhoto,
                 active = !hasPhoto,
                 loading = false
             )
             Text("›", color = MaterialTheme.colorScheme.outline)
             StepPill(
-                label = "2. AI 清空",
+                label = s.stepClear,
                 done = isCleared,
                 active = hasPhoto && !isCleared,
                 loading = isClearingNow
             )
             Text("›", color = MaterialTheme.colorScheme.outline)
             StepPill(
-                label = "3. 配套预览",
+                label = s.stepStage,
                 done = isStaged,
                 active = isCleared && !isStaged,
                 loading = false
@@ -144,6 +148,7 @@ private fun StepPill(
 
 @Composable
 fun StatusBadge(status: RoomStatus, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
     val (bg, fg) = when (status) {
         RoomStatus.CLEARED, RoomStatus.STAGED ->
             SuccessContainerLight to SuccessJade
@@ -160,7 +165,7 @@ fun StatusBadge(status: RoomStatus, modifier: Modifier = Modifier) {
         color = bg
     ) {
         Text(
-            text = status.label,
+            text = CatalogLocalizer.statusLabel(status, lang),
             style = MaterialTheme.typography.labelSmall,
             color = fg,
             fontWeight = FontWeight.SemiBold,

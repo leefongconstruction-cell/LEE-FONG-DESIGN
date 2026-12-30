@@ -93,10 +93,50 @@ data class BundlePreset(
     val accentHex: Long
 )
 
+enum class FurnitureFacing(val promptDescriptor: String) {
+    FRONT("facing toward the camera / viewer"),
+    LEFT("angled / facing toward the left side of the room"),
+    RIGHT("angled / facing toward the right side of the room"),
+    BACK("facing away from the camera toward the back wall")
+}
+
+data class FurniturePlacement(
+    val x: Float,
+    val y: Float,
+    val scale: Float = 1f,
+    val facing: FurnitureFacing = FurnitureFacing.FRONT
+) {
+    fun clamped(): FurniturePlacement = copy(
+        x = x.coerceIn(0.08f, 0.92f),
+        y = y.coerceIn(0.14f, 0.90f),
+        scale = scale.coerceIn(0.6f, 1.4f)
+    )
+
+    companion object {
+        fun defaultFor(category: FurnitureCategory, index: Int): FurniturePlacement {
+            val base = when (category) {
+                FurnitureCategory.SOFA -> FurniturePlacement(0.50f, 0.62f, 1.05f, FurnitureFacing.FRONT)
+                FurnitureCategory.TABLE -> FurniturePlacement(0.50f, 0.78f, 0.95f, FurnitureFacing.FRONT)
+                FurnitureCategory.CHAIR -> FurniturePlacement(0.24f, 0.66f, 0.95f, FurnitureFacing.RIGHT)
+                FurnitureCategory.DINING -> FurniturePlacement(0.72f, 0.60f, 1.0f, FurnitureFacing.LEFT)
+                FurnitureCategory.STORAGE -> FurniturePlacement(0.50f, 0.36f, 1.0f, FurnitureFacing.FRONT)
+                FurnitureCategory.BED -> FurniturePlacement(0.50f, 0.56f, 1.10f, FurnitureFacing.FRONT)
+                FurnitureCategory.LIGHTING -> FurniturePlacement(0.22f, 0.34f, 0.90f, FurnitureFacing.FRONT)
+                FurnitureCategory.DECOR -> FurniturePlacement(0.80f, 0.44f, 0.90f, FurnitureFacing.FRONT)
+                FurnitureCategory.ALL -> FurniturePlacement(0.50f, 0.58f, 1.0f, FurnitureFacing.FRONT)
+            }
+            val shiftX = ((index % 3) - 1) * 0.08f
+            val shiftY = ((index / 3) % 2) * 0.07f
+            return base.copy(x = base.x + shiftX, y = base.y + shiftY).clamped()
+        }
+    }
+}
+
 data class SelectedBundleItem(
     val item: FurnitureItem,
     val finish: FinishOption,
-    val quantity: Int
+    val quantity: Int,
+    val placement: FurniturePlacement? = null
 ) {
     val subtotalRm: Int get() = item.priceRm * quantity
 }

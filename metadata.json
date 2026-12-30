@@ -1,6 +1,6 @@
 {
-  "name": "焕室",
-  "description": "上传家里实景照片，AI一键清空原有家具，自由挑选定制家具配套并生成实景搭配预览。",
+  "name": "LEEFONG DESIGN",
+  "description": "Upload your room photo, let AI clear existing furniture, explore RM 30k / 50k / 100k packages, and preview your bespoke home design.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

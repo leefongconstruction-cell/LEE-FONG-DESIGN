@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -63,8 +62,12 @@ import com.example.data.FurnitureCatalog
 import com.example.data.FurnitureCategory
 import com.example.data.FurnitureItem
 import com.example.data.PackageTier
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalStrings
 import com.example.ui.components.ColorSwatchDot
 import com.example.ui.components.FurnitureThumbnail
+import com.example.ui.components.LanguageChipButton
 import com.example.ui.components.formatRm
 import com.example.viewmodel.MainUiState
 
@@ -77,8 +80,11 @@ fun CatalogScreen(
     onAddItem: (FurnitureItem, FinishOption, Int) -> Unit,
     onApplyTierPackage: (PackageTier) -> Unit,
     onOpenBundle: () -> Unit,
+    onOpenLanguageSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
+    val s = LocalStrings.current
     var detailItem by remember { mutableStateOf<FurnitureItem?>(null) }
 
     val tierItems = remember(uiState.selectedTier) {
@@ -125,21 +131,29 @@ fun CatalogScreen(
             ) {
                 // Header
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        Text(
-                            text = "家具配套方案",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (uiState.activeProject?.isCleared == true) {
-                                "为已清空的「${uiState.activeProject.name}」选择 RM 30k / 50k / 100k 配套"
-                            } else {
-                                "按预算档位一键套用整包，或自由搭配单品"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.catalogTitle,
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (uiState.activeProject?.isCleared == true) {
+                                    s.catalogSubtitleCleared(uiState.activeProject.name)
+                                } else {
+                                    s.catalogSubtitleDefault
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        LanguageChipButton(onClick = onOpenLanguageSettings)
                     }
                 }
 
@@ -194,7 +208,7 @@ fun CatalogScreen(
                                         }
                                     ) {
                                         Text(
-                                            text = activeTier.badge,
+                                            text = CatalogLocalizer.tierBadge(activeTier, lang),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isDarkTier) Color(0xFFF3D4A5) else Color(0xFF21346C),
@@ -203,17 +217,18 @@ fun CatalogScreen(
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(
-                                        text = activeTier.title,
+                                        text = CatalogLocalizer.tierTitle(activeTier, lang),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isDarkTier) Color.White else Color(0xFF191D26)
                                     )
                                     Text(
-                                        text = activeTier.subtitle,
+                                        text = CatalogLocalizer.tierSubtitle(activeTier, lang),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isDarkTier) Color.White.copy(alpha = 0.82f) else Color(0xFF4F5563)
                                     )
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = formatRm(activeTier.budgetRm),
@@ -222,7 +237,7 @@ fun CatalogScreen(
                                         color = if (isDarkTier) Color(0xFFE7C18B) else Color(0xFF21346C)
                                     )
                                     Text(
-                                        text = "共 ${tierItems.size} 项配置",
+                                        text = s.tierConfigCount(tierItems.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isDarkTier) Color.White.copy(alpha = 0.78f) else Color(0xFF5D6373)
                                     )
@@ -230,7 +245,7 @@ fun CatalogScreen(
                             }
 
                             Text(
-                                text = "包含空间：${activeTier.roomCoverage}",
+                                text = s.tierRoomCoverage(CatalogLocalizer.tierCoverage(activeTier, lang)),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isDarkTier) Color.White.copy(alpha = 0.9f) else Color(0xFF2D3342)
                             )
@@ -246,7 +261,7 @@ fun CatalogScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "暂放示例清单，后续可直接替换为合作家具厂实物",
+                                    text = s.tierSampleDisclaimer,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isDarkTier) Color.White.copy(alpha = 0.76f) else Color(0xFF6B5335)
                                 )
@@ -271,7 +286,7 @@ fun CatalogScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("已套用 ${activeTier.shortLabel} 整套配套")
+                                    Text(s.appliedWholeTierBtn(activeTier.shortLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 } else {
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
@@ -279,7 +294,7 @@ fun CatalogScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("一键套用 ${activeTier.shortLabel} 整套配套")
+                                    Text(s.applyWholeTierBtn(activeTier.shortLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -290,7 +305,7 @@ fun CatalogScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "${uiState.selectedTier.shortLabel} 配套内含家具（可单独增删）",
+                            text = s.tierIncludedHeading(uiState.selectedTier.shortLabel),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -300,7 +315,7 @@ fun CatalogScreen(
                                 FilterChip(
                                     selected = uiState.selectedCategory == cat,
                                     onClick = { onSelectCategory(cat) },
-                                    label = { Text(cat.label) },
+                                    label = { Text(CatalogLocalizer.categoryLabel(cat, lang)) },
                                     modifier = Modifier.testTag("category_chip_${cat.name}")
                                 )
                             }
@@ -322,7 +337,7 @@ fun CatalogScreen(
                 }
             }
 
-            // Sticky Bundle Summary Bar
+            // Sticky Bundle Summary Bar (no individual prices)
             if (uiState.pricing.totalCount > 0) {
                 Surface(
                     tonalElevation = 6.dp,
@@ -338,7 +353,10 @@ fun CatalogScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.ShoppingBag,
                                 contentDescription = null,
@@ -348,18 +366,21 @@ fun CatalogScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "已选 ${uiState.pricing.totalCount} 件家具",
+                                    text = s.stickySelectedCount(uiState.pricing.totalCount),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Text(
-                                    text = uiState.pricing.matchedTier?.let { "已选整套 ${it.shortLabel} 配套" }
-                                        ?: "自定义组合 · 点击查看清单",
+                                    text = uiState.pricing.matchedTier?.let { s.stickyMatchedTier(it.shortLabel) }
+                                        ?: s.stickyCustomCombo,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFEBD0A4)
+                                    color = Color(0xFFEBD0A4),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+                        Spacer(Modifier.width(8.dp))
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
@@ -369,7 +390,7 @@ fun CatalogScreen(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = "查看配套",
+                                text = s.viewPackageBtn,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSecondary,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
@@ -389,6 +410,7 @@ private fun TierSelectorCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
     val subFg = if (selected) Color(0xFFE8C692) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -422,7 +444,7 @@ private fun TierSelectorCard(
                 maxLines = 1
             )
             Text(
-                text = tier.badge,
+                text = CatalogLocalizer.tierBadge(tier, lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = subFg,
                 maxLines = 1,
@@ -439,6 +461,10 @@ private fun FurnitureProductCard(
     onCardClick: () -> Unit,
     onQuickAdd: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val s = LocalStrings.current
+    val localizedBadge = CatalogLocalizer.itemBadge(item, lang)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -460,7 +486,7 @@ private fun FurnitureProductCard(
                     item = item,
                     modifier = Modifier.fillMaxSize()
                 )
-                if (item.badge != null) {
+                if (localizedBadge != null) {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -469,7 +495,7 @@ private fun FurnitureProductCard(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
                     ) {
                         Text(
-                            text = item.badge,
+                            text = localizedBadge,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -500,14 +526,14 @@ private fun FurnitureProductCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = item.name,
+                    text = CatalogLocalizer.itemName(item, lang),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${item.category.label} · ${item.dimensions}",
+                    text = "${CatalogLocalizer.categoryLabel(item.category, lang)} · ${CatalogLocalizer.itemDimensions(item, lang)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -518,12 +544,17 @@ private fun FurnitureProductCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(
-                            text = item.style.label,
+                            text = CatalogLocalizer.styleLabel(item.style, lang),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             item.finishes.take(3).forEach { finish ->
@@ -552,7 +583,7 @@ private fun FurnitureProductCard(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = if (selectedQuantity > 0) Icons.Rounded.Check else Icons.Rounded.Add,
-                                    contentDescription = "加入配套",
+                                    contentDescription = s.quickAddCd,
                                     tint = if (selectedQuantity > 0) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
@@ -576,6 +607,8 @@ private fun FurnitureDetailSheet(
     onDismiss: () -> Unit,
     onAddToBundle: (FinishOption, Int) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val s = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedFinish by remember(item.id) { mutableStateOf(item.finishes.first()) }
     var quantity by remember(item.id) { mutableIntStateOf(1) }
@@ -608,15 +641,16 @@ private fun FurnitureDetailSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.name,
+                        text = CatalogLocalizer.itemName(item, lang),
                         style = MaterialTheme.typography.headlineSmall
                     )
                     Text(
-                        text = "${item.tier.shortLabel} 配套 · ${item.category.label}",
+                        text = "${CatalogLocalizer.tierTitle(item.tier, lang)} · ${CatalogLocalizer.categoryLabel(item.category, lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
@@ -632,19 +666,22 @@ private fun FurnitureDetailSheet(
             }
 
             Text(
-                text = item.description,
+                text = CatalogLocalizer.itemDescription(item, lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Text(
-                text = "规格：${item.dimensions}  |  材质：${item.material}",
+                text = s.detailDimensionsLabel(
+                    CatalogLocalizer.itemDimensions(item, lang),
+                    CatalogLocalizer.itemMaterial(item, lang)
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Text(
-                text = "选择材质配色：${selectedFinish.name}",
+                text = s.detailChooseFinish(CatalogLocalizer.finishName(selectedFinish, lang)),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
@@ -669,7 +706,7 @@ private fun FurnitureDetailSheet(
                             ColorSwatchDot(colorHex = finish.colorHex, selected = isSelected)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = finish.name,
+                                text = CatalogLocalizer.finishName(finish, lang),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
@@ -688,7 +725,7 @@ private fun FurnitureDetailSheet(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { if (quantity > 1) quantity-- }) {
-                            Icon(Icons.Rounded.Remove, contentDescription = "减少数量")
+                            Icon(Icons.Rounded.Remove, contentDescription = s.decreaseQtyCd)
                         }
                         Text(
                             text = quantity.toString(),
@@ -696,7 +733,7 @@ private fun FurnitureDetailSheet(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         IconButton(onClick = { if (quantity < 9) quantity++ }) {
-                            Icon(Icons.Rounded.Add, contentDescription = "增加数量")
+                            Icon(Icons.Rounded.Add, contentDescription = s.increaseQtyCd)
                         }
                     }
                 }
@@ -709,7 +746,7 @@ private fun FurnitureDetailSheet(
                         .testTag("sheet_add_bundle_button"),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("加入我的配套（$quantity 件）")
+                    Text(s.addToPackageBtn(quantity))
                 }
             }
         }

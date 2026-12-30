@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.example.i18n.LanguagePrefs
+import com.example.i18n.stringsFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -41,12 +43,25 @@ object ImageStorage {
     suspend fun importRoomPhoto(context: Context, sourceUri: Uri): String =
         withContext(Dispatchers.IO) {
             val bitmap = decodeAndNormalizeBitmap(context, sourceUri)
-                ?: throw IllegalStateException("无法读取所选照片，请换一张图片重试。")
+                ?: throw IllegalStateException(stringsFor(LanguagePrefs.load(context)).errReadPhoto)
             val outFile = File(roomsDir(context), "room_${UUID.randomUUID()}_orig.jpg")
             saveJpeg(bitmap, outFile)
             bitmap.recycle()
             outFile.absolutePath
         }
+
+    suspend fun importPhotoToFile(
+        context: Context,
+        sourceUri: Uri,
+        outFile: File
+    ): String = withContext(Dispatchers.IO) {
+        val bitmap = decodeAndNormalizeBitmap(context, sourceUri)
+            ?: throw IllegalStateException(stringsFor(LanguagePrefs.load(context)).errReadPhoto)
+        outFile.parentFile?.mkdirs()
+        saveJpeg(bitmap, outFile)
+        bitmap.recycle()
+        outFile.absolutePath
+    }
 
     suspend fun saveGeneratedBitmap(
         context: Context,
@@ -88,7 +103,7 @@ object ImageStorage {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$displayName.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/HuanShi")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/LEEFONG DESIGN")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }

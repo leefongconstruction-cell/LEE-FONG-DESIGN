@@ -4,6 +4,10 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.example.data.SelectedBundleItem
 import com.example.data.StylistAdvice
+import com.example.i18n.AppLanguage
+import com.example.i18n.AppStrings
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.stringsFor
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -50,16 +54,16 @@ class RoomAiService {
     private val stylistSchema = Schema.obj(
         properties = mapOf(
             "harmonyScore" to Schema.integer(description = "Overall design harmony score from 60 to 100"),
-            "headline" to Schema.string(description = "Short poetic headline in Simplified Chinese"),
-            "summary" to Schema.string(description = "Concise 2-3 sentence evaluation in Simplified Chinese"),
+            "headline" to Schema.string(description = "Short refined headline in the requested language"),
+            "summary" to Schema.string(description = "Concise 2-3 sentence evaluation in the requested language"),
             "layoutTips" to Schema.array(
                 items = Schema.string(),
-                description = "2 to 3 concrete placement tips in Simplified Chinese"
+                description = "2 to 3 concrete placement and circulation tips in the requested language"
             ),
-            "lightingTip" to Schema.string(description = "One lighting or color coordination tip in Simplified Chinese"),
+            "lightingTip" to Schema.string(description = "One lighting or colour coordination tip in the requested language"),
             "recommendedItemNames" to Schema.array(
                 items = Schema.string(),
-                description = "1 to 2 optional complementary furniture items in Simplified Chinese"
+                description = "1 to 2 optional complementary decor or furniture items in the requested language"
             )
         )
     )
@@ -112,7 +116,11 @@ class RoomAiService {
         }
     }
 
-    suspend fun clearFurnitureFromRoom(originalBitmap: Bitmap): Bitmap {
+    suspend fun clearFurnitureFromRoom(
+        originalBitmap: Bitmap,
+        language: AppLanguage = AppLanguage.EN_GB
+    ): Bitmap {
+        val s = stringsFor(language)
         val model = buildImageModel(chooseClosestAspectRatio(originalBitmap))
         val instruction = """
             Remove ALL existing movable furniture, appliances, clutter, and soft decor from this interior room photograph so the room is completely empty and unfurnished.
@@ -132,20 +140,20 @@ class RoomAiService {
                 val imagePart = response.candidates.firstOrNull()
                     ?.content?.parts?.filterIsInstance<ImagePart>()
                     ?.firstOrNull()
-                imagePart?.image ?: throw IllegalStateException("AI 未能返回清空后的房间图片，请重试。")
+                imagePart?.image ?: throw IllegalStateException(s.errClearEmpty)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "clearFurnitureFromRoom timed out", e)
-            throw IllegalStateException("AI 清空房间超时（超过 65 秒），请检查网络后重试。", e)
+            throw IllegalStateException(s.errClearTimeout, e)
         } catch (e: QuotaExceededException) {
             Log.e(TAG, "clearFurnitureFromRoom quota exceeded", e)
-            throw IllegalStateException("当前 AI 图片编辑配额已满，请稍后再试或检查账单方案。", e)
+            throw IllegalStateException(s.errClearQuota, e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "clearFurnitureFromRoom failed", e)
             throw IllegalStateException(
-                mapFriendlyError(e, "AI 清空旧家具失败"),
+                mapFriendlyError(e, s.errClearFailedPrefix, s),
                 e
             )
         }
@@ -154,30 +162,66 @@ class RoomAiService {
     suspend fun stageFurnitureBundle(
         clearedRoomBitmap: Bitmap,
         bundle: List<SelectedBundleItem>,
-        placementNotes: String
+        placementNotes: String,
+        language: AppLanguage = AppLanguage.EN_GB
     ): Bitmap {
-        require(bundle.isNotEmpty()) { "请至少选择一件家具再生成搭配效果。" }
+        val s = stringsFor(language)
+        require(bundle.isNotEmpty()) { s.snackNeedItemsForStaging }
         val model = buildImageModel(chooseClosestAspectRatio(clearedRoomBitmap))
-        val itemsDescription = bundle.joinToString(separator = "\n") { entry ->
-            "- Quantity ${entry.quantity}x: ${entry.item.promptDescription}, finished in ${entry.finish.promptDescriptor}, style ${entry.item.style.label}, approx size ${entry.item.dimensions}"
+        val hasCustomPlacements = bundle.any { it.placement != null }
+        val itemsDescription = bundle.mapIndexed { idx, entry ->
+            val baseDesc = "- Quantity ${entry.quantity}x: ${entry.item.promptDescription}, finished in ${entry.finish.promptDescriptor}, style ${CatalogLocalizer.styleLabel(entry.item.style, AppLanguage.EN_GB)}, approx size ${CatalogLocalizer.itemDimensions(entry.item, AppLanguage.EN_GB)}"
+            val p = entry.placement
+            if (p != null) {
+                val hZone = when {
+                    p.x < 0.28f -> "far left"
+                    p.x < 0.42f -> "left-of-centre"
+                    p.x <= 0.58f -> "centre"
+                    p.x <= 0.72f -> "right-of-centre"
+                    else -> "far right"
+                }
+                val vZone = when {
+                    p.y < 0.40f -> "back wall / background"
+                    p.y <= 0.66f -> "mid-room / middle ground"
+                    else -> "foreground / nearer the camera"
+                }
+                val scaleDesc = when {
+                    p.scale < 0.85f -> "slightly compact scale (~${(p.scale * 100).toInt()}%)"
+                    p.scale > 1.15f -> "slightly larger / prominent scale (~${(p.scale * 100).toInt()}%)"
+                    else -> "standard natural scale"
+                }
+                val px = (p.x * 100).toInt()
+                val py = (p.y * 100).toInt()
+                "$baseDesc\n  → EXACT CUSTOMER POSITION #${idx + 1}: place at $hZone, $vZone (image coordinate x=${px}%, y=${py}%), ${p.facing.promptDescriptor}, $scaleDesc."
+            } else {
+                baseDesc
+            }
+        }.joinToString(separator = "\n")
+
+        val placementDirective = if (hasCustomPlacements) {
+            "CRITICAL PLACEMENT RULE: Strictly respect the customer's exact dragged positions above (horizontal x% from left=0% to right=100%, vertical y% from top=0% to bottom=100%), facing orientations, and relative scales. Keep items grounded naturally on the floor without overlapping awkwardly."
+        } else {
+            "Arrange the furniture naturally with comfortable walkways, balanced spacing, and clear sightlines."
         }
+
         val notesLine = if (placementNotes.isNotBlank()) {
             "Customer placement & styling preferences: $placementNotes"
         } else {
-            "Arrange the furniture naturally with comfortable walkways, balanced spacing, and clear sightlines."
+            ""
         }
 
         val instruction = """
             Stage this EMPTY, unfurnished interior room photograph by placing ONLY the following curated furniture bundle realistically inside the room:
             $itemsDescription
 
+            $placementDirective
             $notesLine
 
             Critical realism requirements:
             - Strictly PRESERVE the exact existing walls, wall textures, floor material, baseboards, ceiling, doors, windows, exterior view, natural light direction, camera angle, and perspective of the empty room.
             - Match real-world scale and proportions accurately relative to the room's ceiling height, doors, and windows.
             - Render physically accurate contact shadows, soft ambient occlusion under furniture legs/bases, realistic wood grain, woven boucle/linen fabric textures, leather sheen, and natural window-light reflections.
-            - Output a photorealistic architectural interior photograph with zero watermarks, zero labels, and zero text.
+            - Output a photorealistic architectural interior photograph with zero watermarks, zero labels, zero pins, and zero text.
         """.trimIndent()
 
         return try {
@@ -191,20 +235,20 @@ class RoomAiService {
                 val imagePart = response.candidates.firstOrNull()
                     ?.content?.parts?.filterIsInstance<ImagePart>()
                     ?.firstOrNull()
-                imagePart?.image ?: throw IllegalStateException("AI 未能返回实景搭配图片，请重试。")
+                imagePart?.image ?: throw IllegalStateException(s.errStageEmpty)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "stageFurnitureBundle timed out", e)
-            throw IllegalStateException("AI 生成实景搭配超时（超过 65 秒），请重试。", e)
+            throw IllegalStateException(s.errStageTimeout, e)
         } catch (e: QuotaExceededException) {
             Log.e(TAG, "stageFurnitureBundle quota exceeded", e)
-            throw IllegalStateException("当前 AI 图片生成配额已满，请稍后再试或检查账单方案。", e)
+            throw IllegalStateException(s.errStageQuota, e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "stageFurnitureBundle failed", e)
             throw IllegalStateException(
-                mapFriendlyError(e, "AI 生成实景搭配失败"),
+                mapFriendlyError(e, s.errStageFailedPrefix, s),
                 e
             )
         }
@@ -213,25 +257,39 @@ class RoomAiService {
     suspend fun analyzeBundleForRoom(
         clearedRoomBitmap: Bitmap?,
         bundle: List<SelectedBundleItem>,
-        placementNotes: String
+        placementNotes: String,
+        language: AppLanguage = AppLanguage.EN_GB
     ): StylistAdvice {
+        val s = stringsFor(language)
         val bundleSummary = bundle.joinToString("\n") { entry ->
-            "- ${entry.item.name} ×${entry.quantity}（配色：${entry.finish.name}，材质：${entry.item.material}，尺寸：${entry.item.dimensions}，风格：${entry.item.style.label}）"
+            val name = CatalogLocalizer.itemName(entry.item, language)
+            val finish = CatalogLocalizer.finishName(entry.finish, language)
+            val material = CatalogLocalizer.itemMaterial(entry.item, language)
+            val dims = CatalogLocalizer.itemDimensions(entry.item, language)
+            val style = CatalogLocalizer.styleLabel(entry.item.style, language)
+            "- $name x${entry.quantity} (finish: $finish, material: $material, size: $dims, style: $style)"
         }
-        val notesPart = if (placementNotes.isNotBlank()) "顾客摆放偏好：$placementNotes" else "顾客暂无额外摆放备注"
+        val notesPart = if (placementNotes.isNotBlank()) {
+            "Customer placement preferences: $placementNotes"
+        } else {
+            "No extra placement notes provided."
+        }
         val prompt = """
-            你是一位专业的室内软装与家具搭配顾问。请根据提供的已清空房间照片（如有）与顾客自选家具配套，给出实用、简洁、温暖且专业的搭配建议。
-            顾客当前所选配套：
+            You are a senior interior designer and furniture stylist for LEEFONG DESIGN.
+            Based on the cleared room photograph (if attached) and the customer's selected furniture package, provide practical, refined, warm, and professional styling advice.
+
+            Selected furniture package:
             $bundleSummary
             $notesPart
 
-            请用简体中文返回结构化 JSON：
-            - harmonyScore: 60-100 的和谐度评分
-            - headline: 一句精炼主题短标题（12 字以内）
-            - summary: 2-3 句整体色彩与比例评价
-            - layoutTips: 2-3 条具体摆位与动线建议
-            - lightingTip: 1 条灯光与材质呼应建议
-            - recommendedItemNames: 1-2 件可锦上添花的补充软装或单品名称
+            IMPORTANT: Write ALL text values strictly in ${language.promptLanguageName}.
+            Return structured JSON with:
+            - harmonyScore: integer from 60 to 100
+            - headline: concise refined title (max 8 words / 12 CJK characters)
+            - summary: 2-3 sentences evaluating colour palette, materials, and spatial proportion
+            - layoutTips: 2-3 specific furniture placement and circulation tips
+            - lightingTip: 1 lighting and material harmony recommendation
+            - recommendedItemNames: 1-2 optional complementary decor or lighting items
         """.trimIndent()
 
         val jsonText = runWithTextFallback { model ->
@@ -252,7 +310,7 @@ class RoomAiService {
         }
 
         if (jsonText.isBlank()) {
-            throw IllegalStateException("AI 顾问未返回有效内容，请稍后再试。")
+            throw IllegalStateException(s.errStylistEmpty)
         }
 
         val json = JSONObject(jsonText)
@@ -277,7 +335,7 @@ class RoomAiService {
 
         return StylistAdvice(
             harmonyScore = json.optInt("harmonyScore", 88).coerceIn(60, 100),
-            headline = json.optString("headline", "空间比例协调"),
+            headline = json.optString("headline", ""),
             summary = json.optString("summary", ""),
             layoutTips = layoutTips,
             lightingTip = json.optString("lightingTip", ""),
@@ -317,15 +375,15 @@ class RoomAiService {
         return withTimeout(FALLBACK_TEXT_TIMEOUT_MS) { block(fallbackStylistModel) }
     }
 
-    private fun mapFriendlyError(e: Exception, prefix: String): String {
+    private fun mapFriendlyError(e: Exception, prefix: String, s: AppStrings): String {
         val raw = e.localizedMessage.orEmpty()
         val lower = raw.lowercase()
         return when {
             "app check" in lower || "403" in lower ->
-                "$prefix：App Check 校验未通过或服务未授权（$raw）"
+                "$prefix: ${s.errAppCheckSuffix} ($raw)"
             "billing" in lower || "blaze" in lower || "quota" in lower ->
-                "$prefix：当前项目配额不足或需开启 Blaze 账单计费（$raw）"
-            else -> if (raw.isNotBlank()) "$prefix：$raw" else "$prefix，请稍后重试。"
+                "$prefix: ${s.errBillingSuffix} ($raw)"
+            else -> if (raw.isNotBlank()) "$prefix: $raw" else "$prefix. ${s.errRetryGeneric}"
         }
     }
 }

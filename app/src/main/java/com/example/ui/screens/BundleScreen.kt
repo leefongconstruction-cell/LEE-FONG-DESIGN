@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.RoomStatus
 import com.example.data.SelectedBundleItem
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalStrings
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.FurnitureThumbnail
 import com.example.viewmodel.MainUiState
@@ -70,6 +73,7 @@ fun BundleScreen(
     onGoCatalog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     val active = uiState.activeProject
     val isRoomReady = active?.isCleared == true
     val isStaging = active?.statusEnum == RoomStatus.STAGING
@@ -88,14 +92,14 @@ fun BundleScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "我的家具配套",
+                            text = s.bundleTitle,
                             style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "自由增减单品、估算预算，并在清空房间后生成实景效果",
+                            text = s.bundleSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -105,7 +109,7 @@ fun BundleScreen(
                             onClick = onClearBundle,
                             modifier = Modifier.testTag("clear_bundle_button")
                         ) {
-                            Text("清空")
+                            Text(s.clearListBtn)
                         }
                     }
                 }
@@ -126,7 +130,7 @@ fun BundleScreen(
                         ) {
                             AsyncImage(
                                 model = File(active.clearedImagePath),
-                                contentDescription = "已清空的房间底图",
+                                contentDescription = s.labelCleared,
                                 modifier = Modifier
                                     .size(76.dp)
                                     .clip(RoundedCornerShape(12.dp)),
@@ -135,12 +139,12 @@ fun BundleScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "目标空间：${active.name}",
+                                    text = s.targetRoomTitle(active.name),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "已完成 AI 清空旧家具 · 可将以下配套融入此空房生成效果图",
+                                    text = s.targetRoomReadyDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -166,14 +170,14 @@ fun BundleScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "需先完成 AI 清空旧家具",
+                                    text = s.gateLockedTitle,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
                             Text(
-                                text = "请先在「工作台」上传家里实景照片，待 AI 自动清空照片内的原有家具后，再生成本配套的实景搭配图。",
+                                text = s.gateLockedDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -181,7 +185,7 @@ fun BundleScreen(
                                 onClick = onGoStudio,
                                 modifier = Modifier.testTag("go_studio_unlock_button")
                             ) {
-                                Text("前往工作台上传 / 清空")
+                                Text(s.goStudioUnlockBtn)
                             }
                         }
                     }
@@ -215,11 +219,11 @@ fun BundleScreen(
                                 }
                             }
                             Text(
-                                text = "你的配套清单还是空的",
+                                text = s.emptyBundleTitle,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "去家具库挑选沙发、茶几、灯具或一键套用灵感配套吧",
+                                text = s.emptyBundleDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -228,7 +232,7 @@ fun BundleScreen(
                                 onClick = onGoCatalog,
                                 modifier = Modifier.testTag("empty_bundle_go_catalog")
                             ) {
-                                Text("去挑选家具")
+                                Text(s.browseFurnitureBtn)
                             }
                         }
                     }
@@ -255,8 +259,8 @@ fun BundleScreen(
                     OutlinedTextField(
                         value = uiState.placementNotes,
                         onValueChange = onNotesChanged,
-                        label = { Text("摆放与氛围备注（选填）") },
-                        placeholder = { Text("例如：沙发靠左侧主墙，茶几居中，保留落地窗采光") },
+                        label = { Text(s.placementNotesLabel) },
+                        placeholder = { Text(s.placementNotesPlaceholder) },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier
@@ -266,7 +270,7 @@ fun BundleScreen(
                     )
                 }
 
-                // Budget Summary Card
+                // Package Summary Card (NO individual item pricing)
                 item {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -279,7 +283,7 @@ fun BundleScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "配套清单汇总",
+                                text = s.summaryHeading,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -287,15 +291,19 @@ fun BundleScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("已选家具数量", style = MaterialTheme.typography.bodyMedium)
-                                Text("共 ${uiState.pricing.totalCount} 件单品", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(s.summaryQtyLabel, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = s.summaryQtyValue(uiState.pricing.totalCount),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "所属配套档位",
+                                    text = s.summaryTierLabel,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -308,7 +316,7 @@ fun BundleScreen(
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Text(
-                                text = "注：单品不单独标价，具体金额以所选整包配套（RM 30k / 50k / 100k）报价为准。",
+                                text = s.summaryNoIndividualPriceNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -347,7 +355,7 @@ fun BundleScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("AI 正在生成实景搭配…")
+                            Text(s.generatingStagingBtn)
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
@@ -357,9 +365,9 @@ fun BundleScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (isRoomReady) {
-                                    "AI 生成实景搭配效果"
+                                    s.generateStagingBtn
                                 } else {
-                                    "请先上传并清空房间照片"
+                                    s.generateLockedBtn
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
@@ -381,6 +389,9 @@ private fun BundleItemRow(
     onIncrease: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val s = LocalStrings.current
+
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -402,7 +413,7 @@ private fun BundleItemRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = entry.item.name,
+                    text = CatalogLocalizer.itemName(entry.item, lang),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -417,14 +428,14 @@ private fun BundleItemRow(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = entry.finish.name,
+                        text = CatalogLocalizer.finishName(entry.finish, lang),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${entry.item.tier.shortLabel} · ${entry.item.category.label}",
+                    text = "${entry.item.tier.shortLabel} · ${CatalogLocalizer.categoryLabel(entry.item.category, lang)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -435,7 +446,7 @@ private fun BundleItemRow(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "删除单品",
+                        contentDescription = s.deleteItemCd,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -444,7 +455,7 @@ private fun BundleItemRow(
                     IconButton(onClick = onDecrease) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
-                            contentDescription = "减少数量",
+                            contentDescription = s.decreaseQtyCd,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -455,7 +466,7 @@ private fun BundleItemRow(
                     IconButton(onClick = onIncrease) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = "增加数量",
+                            contentDescription = s.increaseQtyCd,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -470,6 +481,7 @@ private fun StylistAdviceSection(
     state: StylistUiState,
     onAskStylist: () -> Unit
 ) {
+    val s = LocalStrings.current
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -484,7 +496,10 @@ private fun StylistAdviceSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoAwesome,
                         contentDescription = null,
@@ -493,11 +508,14 @@ private fun StylistAdviceSection(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "AI 软装搭配顾问",
+                        text = s.stylistHeading,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = onAskStylist,
                     enabled = state !is StylistUiState.Loading,
@@ -505,10 +523,11 @@ private fun StylistAdviceSection(
                 ) {
                     Text(
                         text = when (state) {
-                            is StylistUiState.Loading -> "分析中…"
-                            is StylistUiState.Success -> "重新评估"
-                            else -> "点评配套"
-                        }
+                            is StylistUiState.Loading -> s.stylistAnalyzingBtn
+                            is StylistUiState.Success -> s.stylistReevalBtn
+                            else -> s.stylistAskBtn
+                        },
+                        maxLines = 1
                     )
                 }
             }
@@ -516,7 +535,7 @@ private fun StylistAdviceSection(
             when (state) {
                 is StylistUiState.Idle -> {
                     Text(
-                        text = "结合你清空后的空房光线与所选家具材质，获取比例评分、摆位与配色建议。",
+                        text = s.stylistIdleDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                     )
@@ -525,7 +544,7 @@ private fun StylistAdviceSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("AI 顾问正在审视你的空间比例与材质搭配…", style = MaterialTheme.typography.bodySmall)
+                        Text(s.stylistLoadingDesc, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 is StylistUiState.Error -> {
@@ -539,7 +558,7 @@ private fun StylistAdviceSection(
                             color = MaterialTheme.colorScheme.primary
                         ) {
                             Text(
-                                text = "${advice.harmonyScore} 分",
+                                text = s.stylistScoreSuffix(advice.harmonyScore),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -555,7 +574,11 @@ private fun StylistAdviceSection(
                     Text(text = advice.summary, style = MaterialTheme.typography.bodyMedium)
                     if (advice.layoutTips.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("摆位建议", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = s.stylistLayoutHeading,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                             advice.layoutTips.forEach { tip ->
                                 Text("• $tip", style = MaterialTheme.typography.bodySmall)
                             }
@@ -563,14 +586,14 @@ private fun StylistAdviceSection(
                     }
                     if (advice.lightingTip.isNotBlank()) {
                         Text(
-                            text = "光影建议：${advice.lightingTip}",
+                            text = s.stylistLightingPrefix(advice.lightingTip),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     if (advice.recommendedItemNames.isNotEmpty()) {
                         Text(
-                            text = "可补充单品：${advice.recommendedItemNames.joinToString("、")}",
+                            text = s.stylistComplementaryPrefix(advice.recommendedItemNames.joinToString(", ")),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

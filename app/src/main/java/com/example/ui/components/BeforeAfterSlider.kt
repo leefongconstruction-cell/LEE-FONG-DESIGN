@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.i18n.LocalStrings
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -51,12 +52,13 @@ fun BeforeAfterSlider(
 ) {
     var splitFraction by remember(beforeImagePath, afterImagePath) { mutableFloatStateOf(0.52f) }
     val density = LocalDensity.current
+    val s = LocalStrings.current
 
     BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics { contentDescription = "前后效果对比滑块，左右拖动查看" }
+            .semantics { contentDescription = s.dragCompareCd }
             .pointerInput(beforeImagePath, afterImagePath) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
@@ -113,7 +115,7 @@ fun BeforeAfterSlider(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Code,
-                    contentDescription = "拖动对比",
+                    contentDescription = s.dragCompareCd,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )

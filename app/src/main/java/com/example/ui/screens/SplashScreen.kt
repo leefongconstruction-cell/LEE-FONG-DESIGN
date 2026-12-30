@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.i18n.LocalStrings
 import kotlinx.coroutines.delay
 
 private val SplashNavyBase = Color(0xFF21346C)
@@ -58,6 +59,7 @@ fun SplashScreen(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     val view = LocalView.current
     if (!view.isInEditMode) {
         DisposableEffect(view) {
@@ -184,7 +186,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(26.dp))
 
             Text(
-                text = "优等品质 A-Z 一条龙服务",
+                text = s.splashLine1,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = 20.sp,
                     lineHeight = 30.sp,
@@ -202,7 +204,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "LEEFONG 是你装修，起楼的首选",
+                text = s.splashLine2,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 17.sp,
                     lineHeight = 26.sp,
@@ -219,7 +221,7 @@ fun SplashScreen(
         }
 
         Text(
-            text = "轻触跳过",
+            text = s.splashSkip,
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.52f),
             modifier = Modifier

@@ -12,6 +12,7 @@ import com.example.data.FinishOption
 import com.example.data.FurnitureCatalog
 import com.example.data.FurnitureCategory
 import com.example.data.FurnitureItem
+import com.example.data.FurniturePlacement
 import com.example.data.HuanShiDatabase
 import com.example.data.ImageStorage
 import com.example.data.InteriorStyle
@@ -20,6 +21,10 @@ import com.example.data.RoomProjectEntity
 import com.example.data.RoomStatus
 import com.example.data.SelectedBundleItem
 import com.example.data.StylistAdvice
+import com.example.i18n.AppLanguage
+import com.example.i18n.CatalogLocalizer
+import com.example.i18n.LanguagePrefs
+import com.example.i18n.stringsFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,11 +35,11 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "HuanShiViewModel"
 
-enum class AppTab(val label: String) {
-    STUDIO("工作台"),
-    CATALOG("选家具"),
-    BUNDLE("我的配套"),
-    PROJECTS("方案册")
+enum class AppTab {
+    STUDIO,
+    CATALOG,
+    BUNDLE,
+    PROJECTS
 }
 
 sealed interface StylistUiState {
@@ -51,12 +56,13 @@ data class BundlePricing(
 )
 
 data class MainUiState(
+    val language: AppLanguage = AppLanguage.EN_GB,
     val activeTab: AppTab = AppTab.STUDIO,
     val projects: List<RoomProjectEntity> = emptyList(),
     val activeProject: RoomProjectEntity? = null,
     val bundleItems: List<SelectedBundleItem> = emptyList(),
-    val pricing: BundlePricing = BundlePricing(0, null, "尚未选择配套"),
-    val selectedTier: PackageTier = PackageTier.RM_30K,
+    val pricing: BundlePricing = BundlePricing(0, null, stringsFor(AppLanguage.EN_GB).summaryNone),
+    val selectedTier: PackageTier = PackageTier.RM_50K,
     val selectedCategory: FurnitureCategory = FurnitureCategory.ALL,
     val selectedStyle: InteriorStyle = InteriorStyle.ALL,
     val placementNotes: String = "",
@@ -69,6 +75,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     private val dao = HuanShiDatabase.getInstance(application).roomProjectDao()
     private val aiService = RoomAiService()
 
+    private val _language = MutableStateFlow(LanguagePrefs.load(application))
     private val _activeTab = MutableStateFlow(AppTab.STUDIO)
     private val _activeProjectId = MutableStateFlow<Long?>(null)
     private val _draftBundle = MutableStateFlow<List<SelectedBundleItem>>(emptyList())
@@ -82,15 +89,26 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
 
     private val projectsFlow = dao.observeAllProjects()
 
+    private fun currentStrings() = stringsFor(_language.value)
+
     val uiState: StateFlow<MainUiState> = combine(
         combine(
+            _language,
             _activeTab,
             projectsFlow,
             _activeProjectId,
             _draftBundle,
             _draftNotes
-        ) { tab, projects, activeId, draftBundle, draftNotes ->
-            Quint(tab, projects, activeId, draftBundle, draftNotes)
+        ) { array ->
+            val lang = array[0] as AppLanguage
+            val tab = array[1] as AppTab
+            @Suppress("UNCHECKED_CAST")
+            val projects = array[2] as List<RoomProjectEntity>
+            val activeId = array[3] as Long?
+            @Suppress("UNCHECKED_CAST")
+            val draftBundle = array[4] as List<SelectedBundleItem>
+            val draftNotes = array[5] as String
+            Hex(lang, tab, projects, activeId, draftBundle, draftNotes)
         },
         combine(
             _selectedTier,
@@ -109,19 +127,20 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
             Hex(tier, category, style, isImporting, stylist, snackbar)
         }
     ) { first, second ->
-        val activeProject = first.b.firstOrNull { it.id == first.c } ?: first.b.firstOrNull()
+        val activeProject = first.c.firstOrNull { it.id == first.d } ?: first.c.firstOrNull()
         val bundle = if (activeProject != null) {
             BundleSerializer.decode(activeProject.selectedBundleJson)
         } else {
-            first.d
+            first.e
         }
-        val notes = activeProject?.placementNotes ?: first.e
+        val notes = activeProject?.placementNotes ?: first.f
         MainUiState(
-            activeTab = first.a,
-            projects = first.b,
+            language = first.a,
+            activeTab = first.b,
+            projects = first.c,
             activeProject = activeProject,
             bundleItems = bundle,
-            pricing = computePricing(bundle),
+            pricing = computePricing(bundle, first.a),
             selectedTier = second.a,
             selectedCategory = second.b,
             selectedStyle = second.c,
@@ -133,15 +152,10 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MainUiState()
-    )
-
-    private data class Quint<A, B, C, D, E>(
-        val a: A,
-        val b: B,
-        val c: C,
-        val d: D,
-        val e: E
+        initialValue = MainUiState(
+            language = _language.value,
+            pricing = BundlePricing(0, null, stringsFor(_language.value).summaryNone)
+        )
     )
 
     private data class Hex<A, B, C, D, E, F>(
@@ -152,6 +166,13 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         val e: E,
         val f: F
     )
+
+    fun setLanguage(language: AppLanguage) {
+        if (_language.value == language) return
+        _language.value = language
+        LanguagePrefs.save(getApplication(), language)
+        _snackbarMessage.value = stringsFor(language).snackLanguageChanged(language.nativeLabel)
+    }
 
     fun selectTab(tab: AppTab) {
         _activeTab.value = tab
@@ -174,11 +195,11 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         _snackbarMessage.value = null
     }
 
-    fun selectProject(projectId: Long, goToStudio: Boolean = true) {
+    fun selectProject(projectId: Long, goToAiDesign: Boolean = true) {
         _activeProjectId.value = projectId
         _stylistState.value = StylistUiState.Idle
-        if (goToStudio) {
-            _activeTab.value = AppTab.STUDIO
+        if (goToAiDesign) {
+            _activeTab.value = AppTab.PROJECTS
         }
     }
 
@@ -193,7 +214,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                     updatedAtMillis = System.currentTimeMillis()
                 )
             )
-            _snackbarMessage.value = "已更新空间名称：$trimmed"
+            _snackbarMessage.value = currentStrings().snackRenamed(trimmed)
         }
     }
 
@@ -207,22 +228,24 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 _activeProjectId.value = null
             }
             _stylistState.value = StylistUiState.Idle
-            _snackbarMessage.value = "已删除方案「${project.name}」"
+            _snackbarMessage.value = currentStrings().snackDeleted(project.name)
         }
     }
 
-    fun onRoomPhotoSelected(uri: Uri) {
+    fun onRoomPhotoSelected(uri: Uri, projectNamePrefix: String? = null) {
         viewModelScope.launch {
             _isImportingPhoto.value = true
             try {
                 val context = getApplication<Application>()
                 val originalPath = ImageStorage.importRoomPhoto(context, uri)
-                val existingCount = uiState.value.projects.size
-                val defaultName = when (existingCount) {
-                    0 -> "我家客厅空间"
-                    1 -> "主卧改造方案"
-                    2 -> "餐厅空间方案"
-                    else -> "空间方案 #${existingCount + 1}"
+                val existingProjects = uiState.value.projects
+                val defaultName = if (!projectNamePrefix.isNullOrBlank()) {
+                    val matchingCount = existingProjects.count {
+                        it.name == projectNamePrefix || it.name.startsWith("$projectNamePrefix #")
+                    }
+                    if (matchingCount == 0) projectNamePrefix else "$projectNamePrefix #${matchingCount + 1}"
+                } else {
+                    currentStrings().defaultRoomName(existingProjects.size)
                 }
                 val initialBundle = if (uiState.value.activeProject == null) {
                     BundleSerializer.encode(_draftBundle.value)
@@ -244,7 +267,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 )
                 val insertedId = dao.insertProject(entity)
                 _activeProjectId.value = insertedId
-                _activeTab.value = AppTab.STUDIO
+                _activeTab.value = AppTab.PROJECTS
                 _stylistState.value = StylistUiState.Idle
                 // Mandatory prerequisite: immediately trigger AI furniture removal upon upload.
                 runClearFurniture(insertedId)
@@ -252,7 +275,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to import room photo", e)
-                _snackbarMessage.value = e.localizedMessage ?: "读取照片失败，请重试。"
+                _snackbarMessage.value = e.localizedMessage ?: currentStrings().snackImportFailed
             } finally {
                 _isImportingPhoto.value = false
             }
@@ -266,6 +289,8 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun runClearFurniture(projectId: Long) {
+        val s = currentStrings()
+        val lang = _language.value
         val current = dao.getProjectById(projectId) ?: return
         dao.updateProject(
             current.copy(
@@ -276,9 +301,9 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         )
         try {
             val originalBitmap = ImageStorage.loadBitmap(current.originalImagePath)
-                ?: throw IllegalStateException("找不到已上传的原始照片。")
+                ?: throw IllegalStateException(s.errMissingOriginal)
             val clearedBitmap = try {
-                aiService.clearFurnitureFromRoom(originalBitmap)
+                aiService.clearFurnitureFromRoom(originalBitmap, lang)
             } finally {
                 originalBitmap.recycle()
             }
@@ -303,7 +328,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 ImageStorage.deleteFileQuietly(oldCleared)
             }
             ImageStorage.deleteFileQuietly(current.stagedImagePath)
-            _snackbarMessage.value = "AI 已清空旧家具！现在可以挑选 RM 30k / 50k / 100k 配套。"
+            _snackbarMessage.value = currentStrings().snackClearedSuccess
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -312,7 +337,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
             dao.updateProject(
                 latest.copy(
                     status = RoomStatus.CLEAR_FAILED.name,
-                    lastError = e.localizedMessage ?: "AI 清空旧家具失败，请重试。",
+                    lastError = e.localizedMessage ?: currentStrings().errClearFailedPrefix,
                     updatedAtMillis = System.currentTimeMillis()
                 )
             )
@@ -339,7 +364,11 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         persistBundle(currentBundle)
-        _snackbarMessage.value = "已加入配套：${item.name}（${finish.name}）"
+        val lang = _language.value
+        _snackbarMessage.value = stringsFor(lang).snackAddedItem(
+            CatalogLocalizer.itemName(item, lang),
+            CatalogLocalizer.finishName(finish, lang)
+        )
     }
 
     fun updateBundleItemQuantity(itemId: String, finishId: String, newQuantity: Int) {
@@ -364,7 +393,25 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     fun clearBundle() {
         persistBundle(emptyList())
         _stylistState.value = StylistUiState.Idle
-        _snackbarMessage.value = "已清空当前配套清单"
+        _snackbarMessage.value = currentStrings().snackClearedList
+    }
+
+    fun updateItemPlacement(itemId: String, finishId: String, placement: FurniturePlacement) {
+        val currentBundle = uiState.value.bundleItems.toMutableList()
+        val index = currentBundle.indexOfFirst { it.item.id == itemId && it.finish.id == finishId }
+        if (index < 0) return
+        currentBundle[index] = currentBundle[index].copy(placement = placement.clamped())
+        persistBundle(currentBundle)
+    }
+
+    fun resetAllPlacements() {
+        val currentBundle = uiState.value.bundleItems
+        if (currentBundle.isEmpty()) return
+        val reset = currentBundle.mapIndexed { idx, entry ->
+            entry.copy(placement = FurniturePlacement.defaultFor(entry.item.category, idx))
+        }
+        persistBundle(reset)
+        _snackbarMessage.value = currentStrings().layoutResetSnack
     }
 
     fun applyPresetBundle(preset: BundlePreset) {
@@ -375,7 +422,10 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         _selectedTier.value = preset.tier
         persistBundle(items)
         _stylistState.value = StylistUiState.Idle
-        _snackbarMessage.value = "已套用「${preset.title}」"
+        val lang = _language.value
+        _snackbarMessage.value = stringsFor(lang).snackAppliedPreset(
+            CatalogLocalizer.tierTitle(preset.tier, lang)
+        )
     }
 
     fun applyTierPackage(tier: PackageTier) {
@@ -420,23 +470,24 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     fun requestStylistAdvice() {
         val bundle = uiState.value.bundleItems
         if (bundle.isEmpty()) {
-            _snackbarMessage.value = "请先挑选至少一件家具，再请 AI 顾问点评。"
+            _snackbarMessage.value = currentStrings().snackNeedItemsForStylist
             return
         }
         val active = uiState.value.activeProject
         val notes = uiState.value.placementNotes
+        val lang = _language.value
         viewModelScope.launch {
             _stylistState.value = StylistUiState.Loading
             val clearedBitmap = active?.clearedImagePath?.let { ImageStorage.loadBitmap(it) }
             try {
-                val advice = aiService.analyzeBundleForRoom(clearedBitmap, bundle, notes)
+                val advice = aiService.analyzeBundleForRoom(clearedBitmap, bundle, notes, lang)
                 _stylistState.value = StylistUiState.Success(advice)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI stylist advice failed", e)
                 _stylistState.value = StylistUiState.Error(
-                    e.localizedMessage ?: "获取 AI 搭配建议失败，请重试。"
+                    e.localizedMessage ?: currentStrings().errStylistFailed
                 )
             } finally {
                 clearedBitmap?.recycle()
@@ -445,14 +496,16 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun generateStagedRoom() {
+        val s = currentStrings()
+        val lang = _language.value
         val active = uiState.value.activeProject
         if (active == null || !active.isCleared || active.clearedImagePath.isNullOrBlank()) {
-            _snackbarMessage.value = "请先上传房间照片并完成 AI 清空旧家具，再生成搭配预览。"
+            _snackbarMessage.value = s.snackNeedClearedFirst
             return
         }
         val bundle = BundleSerializer.decode(active.selectedBundleJson)
         if (bundle.isEmpty()) {
-            _snackbarMessage.value = "请先在「选家具」中加入至少一件喜欢的家具。"
+            _snackbarMessage.value = s.snackNeedItemsForStaging
             return
         }
         val clearedPath = active.clearedImagePath
@@ -469,9 +522,9 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
             )
             try {
                 val clearedBitmap = ImageStorage.loadBitmap(clearedPath)
-                    ?: throw IllegalStateException("找不到 AI 已清空的房间照片，请重新清空。")
+                    ?: throw IllegalStateException(s.errMissingCleared)
                 val stagedBitmap = try {
-                    aiService.stageFurnitureBundle(clearedBitmap, bundle, notes)
+                    aiService.stageFurnitureBundle(clearedBitmap, bundle, notes, lang)
                 } finally {
                     clearedBitmap.recycle()
                 }
@@ -494,7 +547,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 if (oldStaged != null && oldStaged != stagedPath) {
                     ImageStorage.deleteFileQuietly(oldStaged)
                 }
-                _snackbarMessage.value = "实景搭配预览已生成！可左右拖动对比前后效果。"
+                _snackbarMessage.value = currentStrings().snackStagedSuccess
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -503,7 +556,7 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 dao.updateProject(
                     latest.copy(
                         status = RoomStatus.CLEARED.name,
-                        lastError = e.localizedMessage ?: "AI 生成实景搭配失败，请重试。",
+                        lastError = e.localizedMessage ?: currentStrings().errStageFailedPrefix,
                         updatedAtMillis = System.currentTimeMillis()
                     )
                 )
@@ -519,18 +572,20 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
                 sourcePath = path,
                 displayName = "${namePrefix}_${System.currentTimeMillis()}"
             )
+            val s = currentStrings()
             _snackbarMessage.value = if (ok) {
-                "已保存到系统相册（Pictures/HuanShi）"
+                s.snackSavedGallery
             } else {
-                "保存失败，请稍后重试。"
+                s.snackSaveGalleryFailed
             }
         }
     }
 
-    private fun computePricing(items: List<SelectedBundleItem>): BundlePricing {
+    private fun computePricing(items: List<SelectedBundleItem>, lang: AppLanguage): BundlePricing {
+        val s = stringsFor(lang)
         val totalCount = items.sumOf { it.quantity }
         if (items.isEmpty()) {
-            return BundlePricing(0, null, "尚未选择配套")
+            return BundlePricing(0, null, s.summaryNone)
         }
         val matchedTier = PackageTier.entries.firstOrNull { tier ->
             val tierIds = FurnitureCatalog.itemsForTier(tier).map { it.id }.toSet()
@@ -539,9 +594,9 @@ class HuanShiViewModel(application: Application) : AndroidViewModel(application)
         }
         val distinctTiers = items.map { it.item.tier }.distinct()
         val label = when {
-            matchedTier != null -> "整套 ${matchedTier.shortLabel} 配套"
-            distinctTiers.size == 1 -> "选自 ${distinctTiers.first().shortLabel} 配套（已自定义）"
-            else -> "跨档位自定义组合"
+            matchedTier != null -> s.summaryExactTier(matchedTier.shortLabel)
+            distinctTiers.size == 1 -> s.summaryFromTier(distinctTiers.first().shortLabel)
+            else -> s.summaryMixedCustom
         }
         return BundlePricing(
             totalCount = totalCount,
